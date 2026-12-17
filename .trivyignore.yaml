@@ -1,0 +1,8 @@
+# Trivy suppressions. Every entry names the finding, the file and the reason.
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - Dockerfile
+    statement: >-
+      A Docker container action runs as root by design: GitHub's docs say its Dockerfile must not
+      set USER, because the action reads and writes the runner's workspace, which root owns.

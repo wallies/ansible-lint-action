@@ -1,40 +1,68 @@
----
-name: Build container image
+name: Build and scan container image
 
+# Builds the action's image and scans it, and the repo, with trivy (pinned and checksum-verified by
+# scripts/lint-tools.sh): known CVEs in the image's OS packages and in requirements.txt,
+# misconfigurations (the Dockerfile) and committed secrets. HIGH and CRITICAL findings fail the
+# run; suppress one only in .trivyignore.yaml, with a statement giving the reason. The weekly run
+# catches CVEs published after the pins last changed.
 on:
-  workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/build-container-image.yml
-      - Containerfile
-      - Dockerfile
-      - requirements.txt
-    branches:
-      - main
   pull_request:
-    paths:
-      - .github/workflows/build-container-image.yml
-      - Containerfile
-      - Dockerfile
-      - requirements.txt
+  push:
+    branches: [main]
+  schedule:
+    - cron: '31 5 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-container-image:
+  build-and-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit # TODO: change to 'egress-policy: block' after couple of runs
+          disable-sudo: true
+          egress-policy: block
+          allowed-endpoints: >
+            auth.docker.io:443
+            deb.debian.org:80
+            deb.debian.org:443
+            files.pythonhosted.org:443
+            github.com:443
+            ghcr.io:443
+            mirror.gcr.io:443
+            objects.githubusercontent.com:443
+            pkg-containers.githubusercontent.com:443
+            production.cloudflare.docker.com:443
+            pypi.org:443
+            registry-1.docker.io:443
+            release-assets.githubusercontent.com:443
 
-      - name: Checkout code
-        uses: actions/checkout@d0651293c4a5a52e711f25b41b05b2212f385d28
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Setup docker
-        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+      - name: Install the pinned trivy
+        env:
+          LINT_TOOLS_DIR: ${{ runner.temp }}/lint-tools
+        run: |
+          scripts/lint-tools.sh trivy
+          source scripts/lint-tools.sh
+          dirname "$TRIVY" >> "$GITHUB_PATH"
 
       - name: Build container image
-        run: docker buildx build --load .
+        run: docker build --pull --tag ansible-lint-action:scan .
+
+      - name: Scan the repo (dependencies, misconfigurations, secrets)
+        run: >-
+          trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1
+          --ignorefile .trivyignore.yaml --no-progress --skip-version-check .
+
+      - name: Scan the image
+        # --ignore-unfixed: an OS package CVE with no fixed version yet cannot be acted on here.
+        run: >-
+          trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --ignorefile .trivyignore.yaml --no-progress --skip-version-check ansible-lint-action:scan
