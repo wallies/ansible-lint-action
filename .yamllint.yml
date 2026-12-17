@@ -2,7 +2,13 @@
 extends: default
 
 rules:
-  comments: enable
+  comments:
+    # `uses: owner/action@<sha> # vX.Y.Z` is how Dependabot writes a pinned action's version.
+    min-spaces-from-content: 1
+  document-start: disable
   line-length: disable
   indentation:
     indent-sequences: consistent
+  truthy:
+    # GitHub workflows' `on:` key.
+    check-keys: false

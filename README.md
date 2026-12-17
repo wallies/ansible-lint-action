@@ -99,6 +99,12 @@ jobs:
 
 ```
 
+## Security
+
+Pin this action to a full commit SHA rather than `@main` or a tag. To report a vulnerability, see
+[SECURITY.md](SECURITY.md). The checks this repo runs on itself are in
+[docs/static-checks.md](docs/static-checks.md).
+
 ## License
 
 The Dockerfile and associated scripts and documentation in this project are released under

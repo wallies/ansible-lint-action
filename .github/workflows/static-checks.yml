@@ -1,0 +1,59 @@
+name: Static checks
+
+# scripts/check.sh: actionlint, zizmor and shellcheck over the workflows and scripts, hadolint over
+# the Dockerfile, yamllint over the YAML (docs/static-checks.md). Each finding,
+# `path:line:col: rule message`, becomes an error annotation. It replaces the old
+# check-docker-syntax.yml and check-yaml-syntax.yml.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          disable-sudo: true
+          egress-policy: block
+          allowed-endpoints: >
+            files.pythonhosted.org:443
+            github.com:443
+            objects.githubusercontent.com:443
+            pypi.org:443
+            release-assets.githubusercontent.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned lint binaries
+        env:
+          LINT_TOOLS_DIR: ${{ runner.temp }}/lint-tools
+        run: scripts/lint-tools.sh actionlint shellcheck zizmor hadolint
+
+      - name: Install yamllint (hash-pinned)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --no-cache-dir --require-hashes --no-deps -r .github/requirements/yamllint.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: scripts/check.sh
+        env:
+          LINT_TOOLS_DIR: ${{ runner.temp }}/lint-tools
+        run: |
+          # Each `path:line:col: rule message` line becomes an error annotation (the matcher), while
+          # stop-commands keeps a crafted file name in the output from running a workflow command.
+          echo "::add-matcher::.github/findings-matcher.json"
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          status=0
+          scripts/check.sh || status=$?
+          echo "::$token::"
+          exit "$status"

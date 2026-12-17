@@ -1,0 +1,5 @@
+# gitleaks config for scripts/check-secrets.sh: the default rules, plus this repo's allowlists.
+# Allow a false positive with an [[allowlists]] entry whose description gives the reason, matched
+# as narrowly as gitleaks allows (a path AND the line). Values must fit on one line.
+[extend]
+useDefault = true
