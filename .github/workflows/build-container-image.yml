@@ -62,10 +62,10 @@ jobs:
       - name: Scan the repo (dependencies, misconfigurations, secrets)
         run: >-
           trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 1
-          --ignorefile .trivyignore.yaml --no-progress --skip-version-check .
+          --ignorefile .trivyignore.yaml --no-progress --skip-version-check --disable-telemetry .
 
       - name: Scan the image
         # --ignore-unfixed: an OS package CVE with no fixed version yet cannot be acted on here.
         run: >-
           trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
-          --ignorefile .trivyignore.yaml --no-progress --skip-version-check ansible-lint-action:scan
+          --ignorefile .trivyignore.yaml --no-progress --skip-version-check --disable-telemetry ansible-lint-action:scan
