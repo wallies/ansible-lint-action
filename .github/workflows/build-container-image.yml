@@ -26,8 +26,11 @@ jobs:
         with:
           disable-sudo: true
           egress-policy: block
+          # Docker Hub serves image layers from its cloudfront, cloudflare and R2 CDN hosts.
           allowed-endpoints: >
             auth.docker.io:443
+            docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
+            production.cloudfront.docker.com:443
             deb.debian.org:80
             deb.debian.org:443
             files.pythonhosted.org:443
