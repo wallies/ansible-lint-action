@@ -6,3 +6,13 @@ misconfigurations:
     statement: >-
       A Docker container action runs as root by design: GitHub's docs say its Dockerfile must not
       set USER, because the action reads and writes the runner's workspace, which root owns.
+
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    statement: >-
+      setuptools 70.3.0 here is the copy of pkg_resources that pip vendors (pip/_vendor/vendor.txt),
+      not an installed setuptools. The CVE is a path traversal in setuptools' PackageIndex
+      downloader, which pip's vendored copy does not include. Drop this entry once pip vendors a
+      newer setuptools.
